@@ -134,6 +134,28 @@ describe('domainstorytelling parser', () => {
       ]);
     });
 
+    it('anchors later actor continuations to the newest workobject', async () => {
+      await parser.parse(
+        buildInput(
+          'A_A : 01 -- "creates" -> W_W -- "derives" -> W_V -- "sends to" -> A_B <- "reviews" -- A_C'
+        )
+      );
+
+      expect(db.workobjects.map((workobject) => workobject.id)).toEqual(['W_W-1', 'W_V-1']);
+      expect(db.edges.map((edge) => [edge.from, edge.to, edge.label])).toEqual([
+        ['A_A', 'W_W-1', 'creates'],
+        ['W_W-1', 'W_V-1', 'derives'],
+        ['W_V-1', 'A_B', 'sends to'],
+        ['A_C', 'W_V-1', 'reviews'],
+      ]);
+    });
+
+    it('rejects a workobject in a reverse actor continuation', async () => {
+      await expect(
+        parser.parse(buildInput('A_A : 01 -- "creates" -> W_W <- "updates" -- W_V'))
+      ).rejects.toThrow();
+    });
+
     it('uses explicit sentence id when present', async () => {
       await parser.parse(buildInput('A_A : 01 -- "works on" -> W_W id S_Hello'));
 
