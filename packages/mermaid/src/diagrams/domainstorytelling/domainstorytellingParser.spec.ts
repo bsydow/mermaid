@@ -134,6 +134,34 @@ describe('domainstorytelling parser', () => {
       ]);
     });
 
+    it('anchors later actor continuations to the newest workobject', async () => {
+      await parser.parse(
+        buildInput(
+          'A_A : 01 -- "creates" -> W_W -- "derives" -> W_V -- "sends to" -> A_B <- "reviews" -- A_C'
+        )
+      );
+
+      expect(db.workobjects.map((workobject) => workobject.id)).toEqual(['W_W-1', 'W_V-1']);
+      expect(db.edges).toEqual([
+        { from: 'A_A', to: 'W_W-1', label: 'creates', noOfSeq: 1, sentenceRef: '#1' },
+        {
+          from: 'W_W-1',
+          to: 'W_V-1',
+          label: 'derives',
+          noOfSeq: undefined,
+          sentenceRef: '#1',
+        },
+        { from: 'W_V-1', to: 'A_B', label: 'sends to', noOfSeq: undefined, sentenceRef: '#1' },
+        { from: 'A_C', to: 'W_V-1', label: 'reviews', noOfSeq: undefined, sentenceRef: '#1' },
+      ]);
+    });
+
+    it('rejects a workobject in a reverse actor continuation', async () => {
+      await expect(
+        parser.parse(buildInput('A_A : 01 -- "creates" -> W_W <- "updates" -- W_V'))
+      ).rejects.toThrow(/Expecting token of type 'ACTOR' but found `W_V`/);
+    });
+
     it('uses explicit sentence id when present', async () => {
       await parser.parse(buildInput('A_A : 01 -- "works on" -> W_W id S_Hello'));
 
